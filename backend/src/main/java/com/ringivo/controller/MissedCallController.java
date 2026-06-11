@@ -1,0 +1,39 @@
+package com.ringivo.controller;
+
+import com.ringivo.dto.MissedCallEventResponse;
+import com.ringivo.dto.MissedCallResponse;
+import com.ringivo.dto.PageResponse;
+import com.ringivo.service.MissedCallService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/missed-calls")
+@RequiredArgsConstructor
+public class MissedCallController {
+    private final MissedCallService missedCallService;
+
+    @GetMapping
+    public PageResponse<MissedCallResponse> list(@PageableDefault(sort = "receivedAt") Pageable pageable) {
+        return missedCallService.list(pageable);
+    }
+
+    @GetMapping("/{id}/events")
+    public List<MissedCallEventResponse> events(@PathVariable UUID id) {
+        return missedCallService.events(id);
+    }
+
+    @PatchMapping("/{id}/recover")
+    public MissedCallResponse recover(@PathVariable UUID id) {
+        return missedCallService.markRecovered(id);
+    }
+}
