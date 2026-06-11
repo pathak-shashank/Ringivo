@@ -67,8 +67,8 @@ public class AuthService {
             try {
                 subscriptionService.validateActive(account.getClinic());
             } catch (BadRequestException e) {
-                // Map to 401/403 or keep 400? 
-                // Using UnauthorizedException (401) might be better for frontend to show a clear message
+                log.error("Subscription validation failed during login for user: {}. Clinic ID: {}. Error: {}", 
+                    account.getEmail(), account.getClinic().getId(), e.getMessage());
                 throw new UnauthorizedException(e.getMessage());
             }
         }

@@ -69,13 +69,19 @@ public class Clinic extends BaseAuditEntity {
 
         // If on trial, check trial dates
         if (subscriptionPlan == SubscriptionPlan.TRIAL) {
-            return trialStartDate != null && trialEndDate != null
-                    && !now.isBefore(trialStartDate) && !now.isAfter(trialEndDate);
+            // If trial dates are missing but status is ACTIVE, assume it's a new or legacy clinic that should be active
+            if (trialStartDate == null || trialEndDate == null) {
+                return true;
+            }
+            return !now.isBefore(trialStartDate) && !now.isAfter(trialEndDate);
         }
 
         // If on paid plan, check subscription dates
-        return subscriptionStartDate != null && subscriptionEndDate != null
-                && !now.isBefore(subscriptionStartDate) && !now.isAfter(subscriptionEndDate);
+        if (subscriptionStartDate == null || subscriptionEndDate == null) {
+            // Similar logic for paid plans - if status is ACTIVE, allow if dates are missing (legacy data)
+            return true;
+        }
+        return !now.isBefore(subscriptionStartDate) && !now.isAfter(subscriptionEndDate);
     }
 
     /**

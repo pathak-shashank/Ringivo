@@ -6,6 +6,7 @@ import com.ringivo.entity.SubscriptionPlan;
 import com.ringivo.exception.BadRequestException;
 import com.ringivo.repository.ClinicRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SubscriptionService {
     private final ClinicRepository clinicRepository;
 
@@ -122,6 +124,11 @@ public class SubscriptionService {
      */
     public void validateActive(Clinic clinic) {
         if (!clinic.isSubscriptionActive()) {
+            log.warn("Subscription validation failed for clinic: {}. Status: {}, Plan: {}, Trial: {} to {}, Sub: {} to {}, Now: {}, isSubActive: {}",
+                    clinic.getId(), clinic.getStatus(), clinic.getSubscriptionPlan(),
+                    clinic.getTrialStartDate(), clinic.getTrialEndDate(),
+                    clinic.getSubscriptionStartDate(), clinic.getSubscriptionEndDate(),
+                    LocalDate.now(), clinic.isSubscriptionActive());
             throw new BadRequestException(
                     "Clinic subscription is not active. Status: " + clinic.getStatus()
                             + ", Plan: " + clinic.getSubscriptionPlan());
