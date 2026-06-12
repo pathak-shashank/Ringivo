@@ -183,7 +183,7 @@ public class AppointmentService {
         LocalTime workingStart = LocalTime.parse(settings.getWorkingHoursStart());
         LocalTime workingEnd = LocalTime.parse(settings.getWorkingHoursEnd());
         if (localStart.isBefore(workingStart) || localEnd.isAfter(workingEnd)) {
-            throw new BadRequestException("Appointment is outside clinic working hours");
+            throw new BadRequestException("Appointment is outside clinic working hours (" + workingStart + " - " + workingEnd + ")");
         }
 
         LocalDate localDate = startAt.atZoneSameInstant(zone).toLocalDate();
@@ -191,14 +191,14 @@ public class AppointmentService {
         OffsetDateTime dayEnd = localDate.plusDays(1).atStartOfDay(zone).toOffsetDateTime();
         long dailyCount = appointmentRepository.countActiveAppointmentsBetween(clinic.getId(), dayStart, dayEnd);
         if (appointmentId == null && dailyCount >= settings.getDailyAppointmentLimit()) {
-            throw new BadRequestException("Daily appointment limit reached");
+            throw new BadRequestException("Daily appointment limit reached (" + settings.getDailyAppointmentLimit() + ")");
         }
 
         long overlapping = appointmentId == null
                 ? appointmentRepository.countOverlappingAppointments(clinic.getId(), startAt, endAt)
                 : appointmentRepository.countOverlappingAppointmentsExcluding(clinic.getId(), appointmentId, startAt, endAt);
         if (overlapping >= settings.getConcurrentAppointmentLimit()) {
-            throw new BadRequestException("Concurrent appointment limit reached");
+            throw new BadRequestException("Concurrent appointment limit reached (" + settings.getConcurrentAppointmentLimit() + ")");
         }
     }
 }

@@ -104,6 +104,11 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (activeStep < steps.length - 1) {
+      handleNext();
+      return;
+    }
+
     if (!validateStep()) {
       return;
     }
@@ -175,7 +180,7 @@ export default function Register() {
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} onKeyDown={(e) => e.key === 'Enter' && activeStep === steps.length - 1 && e.preventDefault()}>
             {/* Step 0: Clinic Information */}
             {activeStep === 0 && (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -372,6 +377,7 @@ export default function Register() {
             {/* Navigation Buttons */}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4, gap: 2 }}>
               <Button
+                type="button"
                 disabled={activeStep === 0 || loading}
                 onClick={handleBack}
                 variant="outlined"
@@ -390,7 +396,7 @@ export default function Register() {
                 </Button>
               ) : (
                 <Button
-                  onClick={handleNext}
+                  type="submit"
                   variant="contained"
                   sx={{ flex: 1 }}
                 >

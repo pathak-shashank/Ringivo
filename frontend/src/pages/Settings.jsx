@@ -76,16 +76,16 @@ export default function Settings() {
                 <TextField fullWidth type="time" label="Closes" InputLabelProps={{ shrink: true }} {...register('workingHoursEnd', { required: true })} />
               </Grid2>
               <Grid2 size={{ xs: 12, sm: 6, md: 3 }}>
-                <TextField fullWidth type="number" label="Slot minutes" {...register('slotDurationMinutes', { required: true })} />
+                <TextField fullWidth type="number" label="Slot minutes" InputLabelProps={{ shrink: true }} {...register('slotDurationMinutes', { required: true })} />
               </Grid2>
               <Grid2 size={{ xs: 12, sm: 6, md: 3 }}>
-                <TextField fullWidth type="number" label="Daily limit" {...register('dailyAppointmentLimit', { required: true })} />
+                <TextField fullWidth type="number" label="Daily limit" InputLabelProps={{ shrink: true }} {...register('dailyAppointmentLimit', { required: true })} />
               </Grid2>
               <Grid2 size={{ xs: 12, sm: 6, md: 3 }}>
-                <TextField fullWidth type="number" label="Concurrent limit" {...register('concurrentAppointmentLimit', { required: true })} />
+                <TextField fullWidth type="number" label="Concurrent limit" InputLabelProps={{ shrink: true }} {...register('concurrentAppointmentLimit', { required: true })} />
               </Grid2>
               <Grid2 size={{ xs: 12, md: 9 }}>
-                <TextField fullWidth label="Google review link" {...register('googleReviewLink', { required: true })} />
+                <TextField fullWidth label="Google review link" InputLabelProps={{ shrink: true }} {...register('googleReviewLink', { required: true })} />
               </Grid2>
               <Grid2 size={{ xs: 12 }}>
                 <Button type="submit" startIcon={<Save />} variant="contained" disabled={update.isPending}>Save Settings</Button>

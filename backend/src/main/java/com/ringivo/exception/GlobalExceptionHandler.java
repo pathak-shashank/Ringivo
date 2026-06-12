@@ -23,7 +23,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BadRequestException.class)
     ResponseEntity<ApiError> handleBadRequest(BadRequestException ex, HttpServletRequest request) {
-        log.warn("Bad request: {} - {}", request.getRequestURI(), ex.getMessage());
+        log.warn("Bad request: {} - {} - Query: {}", request.getRequestURI(), ex.getMessage(), request.getQueryString());
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, List.of());
     }
 
@@ -49,6 +49,7 @@ public class GlobalExceptionHandler {
         List<ApiError.FieldErrorDetail> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> new ApiError.FieldErrorDetail(error.getField(), error.getDefaultMessage()))
                 .toList();
+        log.warn("Validation failed for {}: {}", request.getRequestURI(), errors);
         return build(HttpStatus.BAD_REQUEST, "Validation failed", request, errors);
     }
 
