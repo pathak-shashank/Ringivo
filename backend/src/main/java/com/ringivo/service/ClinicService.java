@@ -49,6 +49,21 @@ public class ClinicService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponse<ClinicResponse> listByStatus(com.ringivo.entity.ClinicStatus status, Pageable pageable) {
+        return PageResponse.from(clinicRepository.findByStatus(status, pageable).map(clinicMapper::toResponse));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ClinicResponse> listByPlan(com.ringivo.entity.SubscriptionPlan plan, Pageable pageable) {
+        return PageResponse.from(clinicRepository.findBySubscriptionPlan(plan, pageable).map(clinicMapper::toResponse));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ClinicResponse> listByStatusAndPlan(com.ringivo.entity.ClinicStatus status, com.ringivo.entity.SubscriptionPlan plan, Pageable pageable) {
+        return PageResponse.from(clinicRepository.findByStatusAndSubscriptionPlan(status, plan, pageable).map(clinicMapper::toResponse));
+    }
+
+    @Transactional(readOnly = true)
     public ClinicResponse get(UUID id) {
         return clinicMapper.toResponse(entity(id));
     }
@@ -75,6 +90,9 @@ public class ClinicService {
         clinic.setPhone(request.phone());
         clinic.setWhatsappNumber(request.whatsappNumber());
         clinic.setEmail(request.email());
+        clinic.setOwnerName(request.ownerName());
+        clinic.setSpecialization(request.specialization());
+        clinic.setNumberOfDoctors(request.numberOfDoctors());
         clinic.setAddress(request.address());
         clinic.setTimezone(request.timezone());
         clinic.setActive(request.active());

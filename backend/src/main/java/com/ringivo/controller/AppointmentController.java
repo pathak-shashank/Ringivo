@@ -24,6 +24,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -46,6 +48,13 @@ public class AppointmentController {
             @PageableDefault(sort = "startAt") Pageable pageable
     ) {
         return appointmentService.search(date, patient, status, pageable);
+    }
+
+    @GetMapping("/available-slots")
+    public List<LocalTime> getAvailableSlots(
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+    ) {
+        return appointmentService.getAvailableSlots(date);
     }
 
     @GetMapping("/{id}")

@@ -26,3 +26,14 @@ export function useRecoverMissedCall() {
     }
   });
 }
+
+export function useSimulateCallback() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: missedCallsApi.simulateCallback,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['missed-calls'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    }
+  });
+}

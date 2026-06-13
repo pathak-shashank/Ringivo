@@ -16,6 +16,8 @@ export function statusColor(status) {
     case 'CONFIRMED':
     case 'RECOVERED':
       return 'success';
+    case 'CALLBACK_REQUESTED':
+      return 'warning';
     case 'BOOKED':
     case 'WHATSAPP_SENT':
       return 'info';

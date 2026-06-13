@@ -54,6 +54,9 @@ public class RegistrationService {
         clinic.setPhone(request.phone());
         clinic.setWhatsappNumber(request.whatsappNumber());
         clinic.setEmail(request.email());
+        clinic.setOwnerName(request.ownerName());
+        clinic.setSpecialization(request.specialization());
+        clinic.setNumberOfDoctors(request.numberOfDoctors() != null ? Integer.valueOf(request.numberOfDoctors()) : null);
         clinic.setActive(true);
         clinic.setSubscriptionPlan(SubscriptionPlan.TRIAL);
         clinic.setStatus(ClinicStatus.ACTIVE);

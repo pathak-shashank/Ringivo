@@ -2,9 +2,13 @@ package com.ringivo.service;
 
 import com.ringivo.entity.Clinic;
 import com.ringivo.entity.ClinicStatus;
+import com.ringivo.entity.Subscription;
+import com.ringivo.entity.SubscriptionHistory;
 import com.ringivo.entity.SubscriptionPlan;
 import com.ringivo.exception.BadRequestException;
 import com.ringivo.repository.ClinicRepository;
+import com.ringivo.repository.SubscriptionHistoryRepository;
+import com.ringivo.repository.SubscriptionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,6 +22,8 @@ import java.util.UUID;
 @Slf4j
 public class SubscriptionService {
     private final ClinicRepository clinicRepository;
+    private final SubscriptionRepository subscriptionRepository;
+    private final SubscriptionHistoryRepository subscriptionHistoryRepository;
 
     private static final int TRIAL_DAYS = 7;
 
@@ -35,6 +41,18 @@ public class SubscriptionService {
         clinic.setTrialStartDate(now);
         clinic.setTrialEndDate(now.plusDays(TRIAL_DAYS));
         clinicRepository.save(clinic);
+
+        // Create subscription record
+        Subscription subscription = new Subscription();
+        subscription.setClinicId(clinic.getId());
+        subscription.setPlan(SubscriptionPlan.TRIAL);
+        subscription.setStatus(ClinicStatus.ACTIVE);
+        subscription.setStartDate(now);
+        subscription.setEndDate(now.plusDays(TRIAL_DAYS));
+        subscriptionRepository.save(subscription);
+
+        // Record history
+        recordHistory(clinic.getId(), null, SubscriptionPlan.TRIAL, "System", "Initial 7-day trial started");
     }
 
     /**
@@ -49,6 +67,7 @@ public class SubscriptionService {
         Clinic clinic = clinicRepository.findById(clinicId)
                 .orElseThrow(() -> new BadRequestException("Clinic not found"));
 
+        SubscriptionPlan oldPlan = clinic.getSubscriptionPlan();
         LocalDate now = LocalDate.now();
         clinic.setSubscriptionPlan(plan);
         clinic.setStatus(ClinicStatus.ACTIVE);
@@ -57,6 +76,19 @@ public class SubscriptionService {
         clinic.setTrialStartDate(null);
         clinic.setTrialEndDate(null);
         clinicRepository.save(clinic);
+
+        // Update subscription record
+        Subscription subscription = subscriptionRepository.findByClinicId(clinicId)
+                .orElse(new Subscription());
+        subscription.setClinicId(clinicId);
+        subscription.setPlan(plan);
+        subscription.setStatus(ClinicStatus.ACTIVE);
+        subscription.setStartDate(now);
+        subscription.setEndDate(now.plusDays(planDurationDays));
+        subscriptionRepository.save(subscription);
+
+        // Record history
+        recordHistory(clinicId, oldPlan, plan, "Admin", "Upgraded to " + plan);
     }
 
     /**
@@ -76,6 +108,17 @@ public class SubscriptionService {
         clinic.setSubscriptionEndDate(now.plusDays(planDurationDays));
         clinic.setStatus(ClinicStatus.ACTIVE);
         clinicRepository.save(clinic);
+
+        // Update subscription record
+        Subscription subscription = subscriptionRepository.findByClinicId(clinicId)
+                .orElseThrow(() -> new BadRequestException("Subscription record not found"));
+        subscription.setStartDate(now);
+        subscription.setEndDate(now.plusDays(planDurationDays));
+        subscription.setStatus(ClinicStatus.ACTIVE);
+        subscriptionRepository.save(subscription);
+
+        // Record history
+        recordHistory(clinicId, clinic.getSubscriptionPlan(), clinic.getSubscriptionPlan(), "Admin", "Subscription renewed for " + planDurationDays + " days");
     }
 
     /**
@@ -88,6 +131,15 @@ public class SubscriptionService {
 
         clinic.setStatus(ClinicStatus.SUSPENDED);
         clinicRepository.save(clinic);
+
+        // Update subscription record
+        subscriptionRepository.findByClinicId(clinicId).ifPresent(s -> {
+            s.setStatus(ClinicStatus.SUSPENDED);
+            subscriptionRepository.save(s);
+        });
+
+        // Record history
+        recordHistory(clinicId, clinic.getSubscriptionPlan(), clinic.getSubscriptionPlan(), "Admin", "Subscription suspended");
     }
 
     /**
@@ -100,6 +152,15 @@ public class SubscriptionService {
 
         clinic.setStatus(ClinicStatus.ACTIVE);
         clinicRepository.save(clinic);
+
+        // Update subscription record
+        subscriptionRepository.findByClinicId(clinicId).ifPresent(s -> {
+            s.setStatus(ClinicStatus.ACTIVE);
+            subscriptionRepository.save(s);
+        });
+
+        // Record history
+        recordHistory(clinicId, clinic.getSubscriptionPlan(), clinic.getSubscriptionPlan(), "Admin", "Clinic reactivated");
     }
 
     /**
@@ -116,6 +177,25 @@ public class SubscriptionService {
 
         clinic.setStatus(ClinicStatus.EXPIRED_TRIAL);
         clinicRepository.save(clinic);
+
+        // Update subscription record
+        subscriptionRepository.findByClinicId(clinicId).ifPresent(s -> {
+            s.setStatus(ClinicStatus.EXPIRED_TRIAL);
+            subscriptionRepository.save(s);
+        });
+
+        // Record history
+        recordHistory(clinicId, SubscriptionPlan.TRIAL, SubscriptionPlan.TRIAL, "System", "Trial expired");
+    }
+
+    private void recordHistory(UUID clinicId, SubscriptionPlan oldPlan, SubscriptionPlan newPlan, String changedBy, String remarks) {
+        SubscriptionHistory history = new SubscriptionHistory();
+        history.setClinicId(clinicId);
+        history.setOldPlan(oldPlan);
+        history.setNewPlan(newPlan);
+        history.setChangedBy(changedBy);
+        history.setRemarks(remarks);
+        subscriptionHistoryRepository.save(history);
     }
 
     /**
@@ -138,6 +218,58 @@ public class SubscriptionService {
     /**
      * Get subscription status for a clinic
      */
+    @Transactional(readOnly = true)
+    public java.util.List<Subscription> listAll() {
+        return subscriptionRepository.findAll();
+    }
+
+    @Transactional
+    public void extendTrial(UUID clinicId, int additionalDays) {
+        Clinic clinic = clinicRepository.findById(clinicId)
+                .orElseThrow(() -> new BadRequestException("Clinic not found"));
+
+        if (clinic.getSubscriptionPlan() != SubscriptionPlan.TRIAL) {
+            throw new BadRequestException("Clinic is not on trial");
+        }
+
+        LocalDate newEndDate = clinic.getTrialEndDate().plusDays(additionalDays);
+        clinic.setTrialEndDate(newEndDate);
+        clinicRepository.save(clinic);
+
+        subscriptionRepository.findByClinicId(clinicId).ifPresent(s -> {
+            s.setEndDate(newEndDate);
+            subscriptionRepository.save(s);
+        });
+
+        recordHistory(clinicId, SubscriptionPlan.TRIAL, SubscriptionPlan.TRIAL, "Admin", "Trial extended by " + additionalDays + " days");
+    }
+
+    @Transactional
+    public void updateSubscription(UUID clinicId, SubscriptionPlan plan, ClinicStatus status, LocalDate endDate) {
+        Clinic clinic = clinicRepository.findById(clinicId)
+                .orElseThrow(() -> new BadRequestException("Clinic not found"));
+
+        SubscriptionPlan oldPlan = clinic.getSubscriptionPlan();
+        clinic.setSubscriptionPlan(plan);
+        clinic.setStatus(status);
+        if (plan == SubscriptionPlan.TRIAL) {
+            clinic.setTrialEndDate(endDate);
+        } else {
+            clinic.setSubscriptionEndDate(endDate);
+        }
+        clinicRepository.save(clinic);
+
+        Subscription subscription = subscriptionRepository.findByClinicId(clinicId)
+                .orElse(new Subscription());
+        subscription.setClinicId(clinicId);
+        subscription.setPlan(plan);
+        subscription.setStatus(status);
+        subscription.setEndDate(endDate);
+        subscriptionRepository.save(subscription);
+
+        recordHistory(clinicId, oldPlan, plan, "Admin", "Subscription manually updated. Status: " + status + ", End Date: " + endDate);
+    }
+
     public SubscriptionStatusDto getStatus(UUID clinicId) {
         Clinic clinic = clinicRepository.findById(clinicId)
                 .orElseThrow(() -> new BadRequestException("Clinic not found"));

@@ -47,7 +47,7 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshError) {
         tokenStore.clear();
-        window.location.assign('/login');
+        window.location.assign('/');
         return Promise.reject(refreshError);
       }
     }

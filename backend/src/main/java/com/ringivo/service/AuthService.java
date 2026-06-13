@@ -105,6 +105,17 @@ public class AuthService {
         return toProfile(account);
     }
 
+    @Transactional
+    public AuthResponse impersonate(java.util.UUID clinicId) {
+        UserAccount admin = userAccountRepository.findByClinicIdAndRole(clinicId, com.ringivo.entity.Role.CLINIC_ADMIN)
+                .orElseThrow(() -> new BadRequestException("Clinic admin not found"));
+
+        log.info("Impersonating clinic: {} via admin user: {}", clinicId, admin.getEmail());
+
+        String refreshToken = issueRefreshToken(admin);
+        return response(UserPrincipal.from(admin), refreshToken);
+    }
+
     private AuthResponse response(UserPrincipal principal, String refreshToken) {
         UserAccount account = userAccountRepository.findByEmailIgnoreCase(principal.email())
                 .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));

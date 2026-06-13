@@ -7,6 +7,8 @@ public record DashboardResponse(
         List<AppointmentResponse> upcomingAppointments,
         long missedCallsToday,
         long recoveredCalls,
-        long pendingBookings
+        long pendingBookings,
+        long pendingCallbacks,
+        List<MissedCallResponse> pendingCallbacksList
 ) {
 }

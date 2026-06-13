@@ -17,14 +17,14 @@ export default function Login() {
   });
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   const onSubmit = async (values) => {
     setServerError('');
     try {
       await login(values);
-      navigate(location.state?.from?.pathname || '/', { replace: true });
+      navigate(location.state?.from?.pathname || '/dashboard', { replace: true });
     } catch (error) {
       setServerError(error.response?.data?.message || 'Unable to sign in');
     }
@@ -36,8 +36,8 @@ export default function Login() {
         <Paper component="form" onSubmit={handleSubmit(onSubmit)} sx={{ p: 4, border: '1px solid', borderColor: 'divider' }}>
           <Stack spacing={2.5}>
             <Box>
-              <Typography variant="h4" color="primary">Ringivo</Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.75 }}>Clinic automation console</Typography>
+              <Box component="img" src="/logo.png" alt="Ringivo" sx={{ height: 38, mb: 1, cursor: 'pointer' }} onClick={() => navigate('/')} />
+              <Typography color="text.secondary">Clinic automation console</Typography>
             </Box>
             <TextField
               label="Email"

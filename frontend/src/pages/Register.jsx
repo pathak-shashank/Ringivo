@@ -132,7 +132,7 @@ export default function Register() {
 
       enqueueSnackbar('Welcome to Ringivo', { variant: 'success' });
 
-      navigate('/', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       const message = err.response?.data?.message || err.message || 'Registration failed';
       setError(message);
@@ -155,9 +155,7 @@ export default function Register() {
       <Container maxWidth="sm">
         <Paper elevation={3} sx={{ p: 4 }}>
           <Box sx={{ mb: 4, textAlign: 'center' }}>
-            <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 'bold', color: '#667eea' }}>
-              Ringivo
-            </Typography>
+            <Box component="img" src="/logo.png" alt="Ringivo" sx={{ height: 38, mb: 1, cursor: 'pointer' }} onClick={() => navigate('/')} />
             <Typography variant="body1" color="textSecondary" gutterBottom>
               Start your free 7-day trial
             </Typography>

@@ -11,6 +11,9 @@ public record ClinicRequest(
         @NotBlank @Email @Size(max = 180) String email,
         @NotBlank @Size(max = 500) String address,
         @NotBlank @Size(max = 80) String timezone,
+        @Size(max = 140) String ownerName,
+        @Size(max = 100) String specialization,
+        Integer numberOfDoctors,
         boolean active
 ) {
 }

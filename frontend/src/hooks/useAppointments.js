@@ -16,6 +16,14 @@ export function useAppointment(id) {
   });
 }
 
+export function useAvailableSlots(date) {
+  return useQuery({
+    queryKey: ['availableSlots', date],
+    queryFn: () => appointmentsApi.availableSlots(date),
+    enabled: Boolean(date)
+  });
+}
+
 export function useAppointmentMutations() {
   const queryClient = useQueryClient();
   const invalidate = () => {

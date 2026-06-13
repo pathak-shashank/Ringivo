@@ -28,6 +28,15 @@ public class Clinic extends BaseAuditEntity {
     @Column(nullable = false, length = 180)
     private String email;
 
+    @Column(length = 140)
+    private String ownerName;
+
+    @Column(length = 100)
+    private String specialization;
+
+    @Column
+    private Integer numberOfDoctors;
+
     @Column(nullable = false, length = 500)
     private String address;
 

@@ -18,32 +18,47 @@ import {
   useMediaQuery
 } from '@mui/material';
 import {
+  AdminPanelSettings,
+  Business,
   CalendarMonth,
   CallMissed,
   Dashboard,
   HelpOutline,
   Logout,
   Menu,
+  MonetizationOn,
   People,
   PhoneInTalk,
   Settings,
   SmartToy,
-  SupportAgent
+  Subscriptions as SubscriptionsIcon,
+  SupportAgent,
+  SwitchAccount
 } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 const drawerWidth = 260;
 
-const navItems = [
-  { label: 'Dashboard', path: '/', icon: <Dashboard /> },
+const clinicNavItems = [
+  { label: 'Dashboard', path: '/dashboard', icon: <Dashboard /> },
   { label: 'Appointments', path: '/appointments', icon: <CalendarMonth /> },
   { label: 'Patients', path: '/patients', icon: <People /> },
   { label: 'Missed Calls', path: '/missed-calls', icon: <CallMissed /> },
+  { label: 'Pending Callbacks', path: '/pending-callbacks', icon: <SupportAgent /> },
   { label: 'IVR Logs', path: '/ivr-logs', icon: <PhoneInTalk /> },
+  { label: 'Doctor Schedule', path: '/doctor-schedule', icon: <CalendarMonth /> },
   { label: 'Booking Simulator', path: '/booking-simulator', icon: <SmartToy /> },
+  { label: 'Clinic Profile', path: '/clinic-profile', icon: <Business /> },
   { label: 'Settings', path: '/settings', icon: <Settings /> },
   { label: 'Support', path: '/support', icon: <SupportAgent /> }
+];
+
+const adminNavItems = [
+  { label: 'Admin Dashboard', path: '/admin', icon: <AdminPanelSettings /> },
+  { label: 'Clinics', path: '/admin/clinics', icon: <Business /> },
+  { label: 'Subscriptions', path: '/admin/subscriptions', icon: <SubscriptionsIcon /> },
+  { label: 'Revenue', path: '/admin/revenue', icon: <MonetizationOn /> }
 ];
 
 export default function AppLayout() {
@@ -53,10 +68,29 @@ export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
+  const isImpersonating = localStorage.getItem('ringivo.adminToken') !== null;
+
+  const handleStopImpersonation = () => {
+    const adminToken = localStorage.getItem('ringivo.adminToken');
+    const adminRefreshToken = localStorage.getItem('ringivo.adminRefreshToken');
+    const adminUser = localStorage.getItem('ringivo.adminUser');
+    if (adminToken && adminUser) {
+      localStorage.setItem('ringivo.accessToken', adminToken);
+      if (adminRefreshToken) localStorage.setItem('ringivo.refreshToken', adminRefreshToken);
+      localStorage.setItem('ringivo.user', adminUser);
+      localStorage.removeItem('ringivo.adminToken');
+      localStorage.removeItem('ringivo.adminRefreshToken');
+      localStorage.removeItem('ringivo.adminUser');
+      window.location.href = '/admin';
+    }
+  };
+
+  const navItems = user?.role === 'SUPER_ADMIN' ? adminNavItems : clinicNavItems;
+
   const drawer = (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ px: 3, py: 2.5 }}>
-        <Typography variant="h5" color="primary">Ringivo</Typography>
+      <Box sx={{ px: 3, py: 2.5, textAlign: 'center' }}>
+        <Box component="img" src="/logo.png" alt="Ringivo" sx={{ height: 30, mb: 1, cursor: 'pointer' }} onClick={() => navigate('/')} />
         <Typography variant="body2" color="text.secondary" noWrap>{user?.clinicName || user?.role}</Typography>
       </Box>
       <Divider />
@@ -94,7 +128,7 @@ export default function AppLayout() {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   };
 
   return (
@@ -155,6 +189,16 @@ export default function AppLayout() {
 
       <Box component="main" sx={{ flexGrow: 1, width: { lg: `calc(100% - ${drawerWidth}px)` } }}>
         <Toolbar />
+        {isImpersonating && (
+          <Box sx={{ bgcolor: 'warning.main', color: 'warning.contrastText', px: 3, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+            <Typography variant="body2" fontWeight={700}>
+              You are currently impersonating {user?.clinicName}
+            </Typography>
+            <IconButton size="small" color="inherit" onClick={handleStopImpersonation} title="Return to Admin session">
+              <SwitchAccount />
+            </IconButton>
+          </Box>
+        )}
         <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1440, mx: 'auto' }}>
           <Outlet />
         </Box>

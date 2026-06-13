@@ -11,10 +11,13 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ClinicRepository extends JpaRepository<Clinic, UUID> {
     List<Clinic> findByActiveTrue();
+
+    Optional<Clinic> findByWhatsappNumber(String whatsappNumber);
 
     // Admin dashboard queries
     long countByStatus(ClinicStatus status);
@@ -39,5 +42,3 @@ public interface ClinicRepository extends JpaRepository<Clinic, UUID> {
     @Query("SELECT COUNT(c) FROM Clinic c WHERE c.subscriptionPlan != com.ringivo.entity.SubscriptionPlan.TRIAL AND c.status = com.ringivo.entity.ClinicStatus.ACTIVE GROUP BY c.subscriptionPlan")
     List<Long> countActiveClinicsByPlan();
 }
-
-

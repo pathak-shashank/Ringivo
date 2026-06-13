@@ -83,6 +83,22 @@ public class MissedCallService {
         return missedCallMapper.toResponse(missedCall);
     }
 
+    @Transactional
+    public MissedCallResponse simulateCallbackRequest(String patientName, String patientMobile) {
+        Clinic clinic = tenantService.clinic(tenantService.currentClinicId());
+        MissedCall missedCall = new MissedCall();
+        missedCall.setClinic(clinic);
+        missedCall.setPatientMobile(patientMobile);
+        missedCall.setPatientName(patientName);
+        missedCall.setCallSid("sim-" + UUID.randomUUID().toString().substring(0, 8));
+        missedCall.setReceivedAt(OffsetDateTime.now());
+        missedCall.setStatus(MissedCallStatus.CALLBACK_REQUESTED);
+        missedCall.setRecovered(false);
+        MissedCall saved = missedCallRepository.save(missedCall);
+        addEvent(saved, "SIMULATED_CALLBACK_REQUEST", "{\"source\":\"booking_simulator\"}");
+        return missedCallMapper.toResponse(saved);
+    }
+
     private void addEvent(MissedCall missedCall, String eventType, String payload) {
         MissedCallEvent event = new MissedCallEvent();
         event.setMissedCall(missedCall);

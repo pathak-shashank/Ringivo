@@ -9,6 +9,7 @@ import com.ringivo.entity.Appointment;
 import com.ringivo.entity.AppointmentStatus;
 import com.ringivo.entity.Clinic;
 import com.ringivo.entity.ClinicSettings;
+import com.ringivo.entity.DoctorAwayTime;
 import com.ringivo.entity.Patient;
 import com.ringivo.exception.BadRequestException;
 import com.ringivo.exception.ResourceNotFoundException;
@@ -16,6 +17,7 @@ import com.ringivo.integration.GoogleCalendarClient;
 import com.ringivo.mapper.AppointmentMapper;
 import com.ringivo.repository.AppointmentRepository;
 import com.ringivo.repository.ClinicSettingsRepository;
+import com.ringivo.repository.DoctorAwayTimeRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +41,7 @@ public class AppointmentService {
     private final PatientService patientService;
     private final AppointmentRepository appointmentRepository;
     private final ClinicSettingsRepository clinicSettingsRepository;
+    private final DoctorAwayTimeRepository doctorAwayTimeRepository;
     private final AppointmentMapper appointmentMapper;
     private final GoogleCalendarClient googleCalendarClient;
 
@@ -166,6 +169,49 @@ public class AppointmentService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<LocalTime> getAvailableSlots(LocalDate date) {
+        Clinic clinic = tenantService.currentClinic();
+        ClinicSettings settings = settings(clinic.getId());
+        ZoneId zone = ZoneId.of(clinic.getTimezone());
+
+        LocalTime workingStart = LocalTime.parse(settings.getWorkingHoursStart());
+        LocalTime workingEnd = LocalTime.parse(settings.getWorkingHoursEnd());
+        int duration = settings.getSlotDurationMinutes();
+
+        OffsetDateTime dayStart = date.atStartOfDay(zone).toOffsetDateTime();
+        OffsetDateTime dayEnd = date.plusDays(1).atStartOfDay(zone).toOffsetDateTime();
+
+        List<Appointment> dailyAppointments = appointmentRepository.findAllByClinicIdAndStartAtBetweenOrderByStartAtAsc(clinic.getId(), dayStart, dayEnd);
+        List<DoctorAwayTime> dailyAwayTimes = doctorAwayTimeRepository.findOverlapping(clinic.getId(), dayStart, dayEnd);
+
+        List<LocalTime> availableSlots = new ArrayList<>();
+        LocalTime current = workingStart;
+        while (current.plusMinutes(duration).isBefore(workingEnd) || current.plusMinutes(duration).equals(workingEnd)) {
+            OffsetDateTime slotStart = date.atTime(current).atZone(zone).toOffsetDateTime();
+            OffsetDateTime slotEnd = slotStart.plusMinutes(duration);
+
+            // Check if doctor is away
+            boolean isAway = dailyAwayTimes.stream().anyMatch(away ->
+                    slotStart.isBefore(away.getEndAt()) && slotEnd.isAfter(away.getStartAt()));
+
+            if (!isAway) {
+                // Check concurrent limit
+                long overlapping = dailyAppointments.stream().filter(app ->
+                        app.getStatus() != AppointmentStatus.CANCELLED &&
+                                slotStart.isBefore(app.getEndAt()) && slotEnd.isAfter(app.getStartAt())).count();
+
+                if (overlapping < settings.getConcurrentAppointmentLimit()) {
+                    availableSlots.add(current);
+                }
+            }
+
+            current = current.plusMinutes(duration);
+        }
+
+        return availableSlots;
+    }
+
     Appointment getEntity(UUID id) {
         return appointmentRepository.findByIdAndClinicId(id, tenantService.currentClinicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
@@ -184,6 +230,11 @@ public class AppointmentService {
         LocalTime workingEnd = LocalTime.parse(settings.getWorkingHoursEnd());
         if (localStart.isBefore(workingStart) || localEnd.isAfter(workingEnd)) {
             throw new BadRequestException("Appointment is outside clinic working hours (" + workingStart + " - " + workingEnd + ")");
+        }
+
+        List<DoctorAwayTime> awayTimes = doctorAwayTimeRepository.findOverlapping(clinic.getId(), startAt, endAt);
+        if (!awayTimes.isEmpty()) {
+            throw new BadRequestException("Doctor is away/off during this time: " + awayTimes.get(0).getReason());
         }
 
         LocalDate localDate = startAt.atZoneSameInstant(zone).toLocalDate();

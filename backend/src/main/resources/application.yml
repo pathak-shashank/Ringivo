@@ -72,6 +72,7 @@ ringivo:
     access-token: ${WHATSAPP_ACCESS_TOKEN:}
     template-namespace: ${WHATSAPP_TEMPLATE_NAMESPACE:ringivo}
     missed-call-template: ${WHATSAPP_MISSED_CALL_TEMPLATE:missed_call_recovery}
+    webhook-verify-token: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:ringivo-local-webhook-token}
   exotel:
     enabled: ${EXOTEL_ENABLED:false}
     base-url: ${EXOTEL_BASE_URL:https://api.exotel.com/v1}

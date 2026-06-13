@@ -9,6 +9,7 @@ public record WhatsappProperties(
         String phoneNumberId,
         String accessToken,
         String templateNamespace,
-        String missedCallTemplate
+        String missedCallTemplate,
+        String webhookVerifyToken
 ) {
 }

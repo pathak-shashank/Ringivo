@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,11 +16,14 @@ public interface MissedCallRepository extends JpaRepository<MissedCall, UUID> {
 
     Page<MissedCall> findByClinicId(UUID clinicId, Pageable pageable);
 
+    Optional<MissedCall> findTopByPatientMobileOrderByReceivedAtDesc(String patientMobile);
+
     long countByClinicIdAndReceivedAtBetween(UUID clinicId, OffsetDateTime from, OffsetDateTime to);
 
     long countByClinicIdAndRecoveredTrue(UUID clinicId);
 
     long countByClinicIdAndStatus(UUID clinicId, MissedCallStatus status);
+    List<MissedCall> findByClinicIdAndStatusOrderByReceivedAtDesc(UUID clinicId, MissedCallStatus status);
 
     long countByRecovered(boolean b);
 }

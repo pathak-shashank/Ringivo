@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSnackbar } from 'notistack';
 import {
   Box,
@@ -22,27 +22,64 @@ import { CheckCircle, History } from '@mui/icons-material';
 import { useMissedCallEvents, useMissedCalls, useRecoverMissedCall } from '../hooks/useMissedCalls.js';
 import { formatDateTime, statusColor } from '../utils/format.js';
 
-export default function MissedCalls() {
+export default function MissedCalls({ defaultFilter = 'ALL', title = 'Missed Calls', hideFilters = false }) {
   const [selected, setSelected] = useState(null);
+  const [filter, setFilter] = useState(defaultFilter);
   const { data, isLoading, isError, error } = useMissedCalls({ size: 20, sort: 'receivedAt,desc' });
+
+  // Sync filter with prop when it changes
+  useEffect(() => {
+    setFilter(defaultFilter);
+  }, [defaultFilter]);
   const events = useMissedCallEvents(selected?.id);
   const recover = useRecoverMissedCall();
   const { enqueueSnackbar } = useSnackbar();
 
+  const filteredData = (data?.content || []).filter(call => {
+    if (filter === 'CALLBACK_REQUESTED') return call.status === 'CALLBACK_REQUESTED';
+    if (filter === 'ALL_EXCEPT_CALLBACKS') return call.status !== 'CALLBACK_REQUESTED';
+    return true; // ALL
+  });
+
   const onRecover = async (id) => {
     try {
       await recover.mutateAsync(id);
-      enqueueSnackbar('Missed call marked recovered', { variant: 'success' });
+      enqueueSnackbar(filter === 'CALLBACK_REQUESTED' ? 'Callback marked as handled' : 'Missed call marked recovered', { variant: 'success' });
     } catch (err) {
-      enqueueSnackbar(err.response?.data?.message || 'Unable to recover missed call', { variant: 'error' });
+      enqueueSnackbar(err.response?.data?.message || 'Unable to update status', { variant: 'error' });
     }
   };
 
   return (
     <Stack spacing={3}>
-      <Box>
-        <Typography variant="h4">Missed Calls</Typography>
-        <Typography color="text.secondary">Track recovery workflow and WhatsApp follow-ups.</Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box>
+          <Typography variant="h4">{title}</Typography>
+          <Typography color="text.secondary">
+            {filter === 'CALLBACK_REQUESTED' 
+              ? 'Handle patients who requested to speak with a receptionist.' 
+              : 'Track recovery workflow and WhatsApp follow-ups.'}
+          </Typography>
+        </Box>
+        {!hideFilters && (
+          <Stack direction="row" spacing={1}>
+            <Button 
+              variant={filter === 'ALL' ? 'contained' : 'outlined'} 
+              onClick={() => setFilter('ALL')}
+              size="small"
+            >
+              All
+            </Button>
+            <Button 
+              variant={filter === 'CALLBACK_REQUESTED' ? 'contained' : 'outlined'} 
+              onClick={() => setFilter('CALLBACK_REQUESTED')}
+              color="warning"
+              size="small"
+            >
+              Callbacks
+            </Button>
+          </Stack>
+        )}
       </Box>
 
       <Card>
@@ -61,7 +98,7 @@ export default function MissedCalls() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {(data?.content || []).map((call) => (
+                {filteredData.map((call) => (
                   <TableRow key={call.id} hover>
                     <TableCell>{call.patientName || '-'}</TableCell>
                     <TableCell>{call.patientMobile}</TableCell>
@@ -69,13 +106,19 @@ export default function MissedCalls() {
                     <TableCell><Chip size="small" label={call.status} color={statusColor(call.status)} /></TableCell>
                     <TableCell align="right">
                       <Button size="small" startIcon={<History />} onClick={() => setSelected(call)}>Events</Button>
-                      <Button size="small" startIcon={<CheckCircle />} disabled={call.recovered} onClick={() => onRecover(call.id)}>
-                        Recover
+                      <Button 
+                        size="small" 
+                        startIcon={<CheckCircle />} 
+                        disabled={call.recovered} 
+                        onClick={() => onRecover(call.id)}
+                        color={call.status === 'CALLBACK_REQUESTED' ? 'warning' : 'primary'}
+                      >
+                        {call.status === 'CALLBACK_REQUESTED' ? 'Mark as Called' : 'Recover'}
                       </Button>
                     </TableCell>
                   </TableRow>
                 ))}
-                {data?.content?.length === 0 && <TableRow><TableCell colSpan={5}>No missed calls found.</TableCell></TableRow>}
+                {filteredData.length === 0 && <TableRow><TableCell colSpan={5}>No missed calls found.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </Box>
