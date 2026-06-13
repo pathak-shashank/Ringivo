@@ -8,6 +8,14 @@ export function usePatients(filters) {
   });
 }
 
+export function usePatient(id) {
+  return useQuery({
+    queryKey: ['patient', id],
+    queryFn: () => patientsApi.get(id),
+    enabled: !!id
+  });
+}
+
 export function usePatientMutations() {
   const queryClient = useQueryClient();
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['patients'] });

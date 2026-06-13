@@ -87,7 +87,8 @@ export default function BookingSimulator() {
         patientMobile: values.patientMobile,
         startAt: toOffsetDateTime(date, slot),
         durationMinutes: 30,
-        reason: flow === 'missed_call' ? 'WhatsApp booking (Missed Call)' : 'WhatsApp booking (Direct)'
+        reason: flow === 'missed_call' ? 'WhatsApp booking (Missed Call)' : 'WhatsApp booking (Direct)',
+        source: 'booking_simulator'
       });
       setActiveStep(4);
       enqueueSnackbar('Booking confirmed', { variant: 'success' });

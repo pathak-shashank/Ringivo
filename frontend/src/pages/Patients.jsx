@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSnackbar } from 'notistack';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Button,
@@ -23,7 +24,8 @@ import {
   Tooltip,
   Typography
 } from '@mui/material';
-import { Add, Delete, Edit, Search } from '@mui/icons-material';
+import { Add, Delete, Edit, Search, Visibility, WhatsApp } from '@mui/icons-material';
+import { useConversationMutations, usePatientConversationHistory } from '../hooks/useConversations.js';
 import { usePatientMutations, usePatients } from '../hooks/usePatients.js';
 
 export default function Patients() {
@@ -32,6 +34,8 @@ export default function Patients() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const { data, isLoading, isError, error } = usePatients({ query, size: 20, sort: 'name,asc' });
   const mutations = usePatientMutations();
+  const { openByPatient } = useConversationMutations();
+  const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
   const { register, handleSubmit, reset } = useForm({
     defaultValues: { name: '', mobile: '', email: '', notes: '' }
@@ -73,6 +77,19 @@ export default function Patients() {
     }
   };
 
+  const openConversation = async (patient) => {
+    try {
+      const conversation = await openByPatient.mutateAsync({
+        patientId: patient.id,
+        type: 'WHATSAPP',
+        source: 'patient_page'
+      });
+      navigate(`/conversations?conversationId=${conversation.id}&patientId=${patient.id}`);
+    } catch (err) {
+      enqueueSnackbar(err.response?.data?.message || 'Unable to open conversation', { variant: 'error' });
+    }
+  };
+
   return (
     <Stack spacing={3}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={2}>
@@ -108,6 +125,7 @@ export default function Patients() {
                   <TableCell>Mobile</TableCell>
                   <TableCell>Email</TableCell>
                   <TableCell>Notes</TableCell>
+                  <TableCell>Conversation</TableCell>
                   <TableCell align="right">Actions</TableCell>
                 </TableRow>
               </TableHead>
@@ -118,7 +136,14 @@ export default function Patients() {
                     <TableCell>{patient.mobile}</TableCell>
                     <TableCell>{patient.email || '-'}</TableCell>
                     <TableCell>{patient.notes || '-'}</TableCell>
+                    <TableCell><PatientConversationSnapshot patientId={patient.id} /></TableCell>
                     <TableCell align="right">
+                      <Tooltip title="Open patient details">
+                        <IconButton onClick={() => navigate(`/patients/${patient.id}`)}><Visibility /></IconButton>
+                      </Tooltip>
+                      <Tooltip title="Open WhatsApp conversation">
+                        <IconButton color="success" onClick={() => openConversation(patient)}><WhatsApp /></IconButton>
+                      </Tooltip>
                       <Tooltip title="Edit patient">
                         <IconButton onClick={() => openEdit(patient)}><Edit /></IconButton>
                       </Tooltip>
@@ -128,7 +153,7 @@ export default function Patients() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {data?.content?.length === 0 && <TableRow><TableCell colSpan={5}>No patients found.</TableCell></TableRow>}
+                {data?.content?.length === 0 && <TableRow><TableCell colSpan={6}>No patients found.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </Box>
@@ -152,6 +177,23 @@ export default function Patients() {
           </DialogActions>
         </Box>
       </Dialog>
+    </Stack>
+  );
+}
+
+function PatientConversationSnapshot({ patientId }) {
+  const { data } = usePatientConversationHistory(patientId);
+
+  if (!data || data.totalConversations === 0) {
+    return <Typography variant="body2" color="text.secondary">No conversations</Typography>;
+  }
+
+  return (
+    <Stack spacing={0.25}>
+      <Typography variant="body2">{data.lastMessage || '-'}</Typography>
+      <Typography variant="caption" color="text.secondary">
+        {data.totalConversations} conversation{data.totalConversations === 1 ? '' : 's'} · {data.conversationStatus}
+      </Typography>
     </Stack>
   );
 }

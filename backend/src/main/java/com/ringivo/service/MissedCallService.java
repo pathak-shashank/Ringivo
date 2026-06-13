@@ -32,6 +32,7 @@ public class MissedCallService {
     private final MissedCallMapper missedCallMapper;
     private final WhatsappProvider whatsappProvider;
     private final MessageProperties messageProperties;
+    private final ConversationService conversationService;
 
     @Transactional
     public MissedCallResponse recordMissedCall(MissedCallWebhookRequest request) {
@@ -46,8 +47,10 @@ public class MissedCallService {
         missedCall.setRecovered(false);
         MissedCall saved = missedCallRepository.save(missedCall);
         addEvent(saved, "MISSED_CALL_RECEIVED", request.payload() == null ? "{}" : request.payload());
+        conversationService.recordMissedCallStarted(clinic, saved.getPatientName(), saved.getPatientMobile());
 
         ProviderMessageResponse providerResponse = whatsappProvider.sendInteractiveButtons(
+                clinic,
                 saved.getPatientMobile(),
                 messageProperties.missedCallText(),
                 messageProperties.missedCallButtons()
@@ -55,11 +58,16 @@ public class MissedCallService {
         saved.setStatus(MissedCallStatus.WHATSAPP_SENT);
         saved.setWhatsappTriggeredAt(OffsetDateTime.now());
         addEvent(saved, "WHATSAPP_INTERACTIVE_SENT", providerResponse.toString());
+        conversationService.recordWhatsappRecoverySent(clinic, saved.getPatientName(), saved.getPatientMobile());
         return missedCallMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<MissedCallResponse> list(Pageable pageable) {
+    public PageResponse<MissedCallResponse> list(String patientMobile, Pageable pageable) {
+        if (patientMobile != null) {
+            return PageResponse.from(missedCallRepository.findByClinicIdAndPatientMobile(tenantService.currentClinicId(), patientMobile, pageable)
+                    .map(missedCallMapper::toResponse));
+        }
         return PageResponse.from(missedCallRepository.findByClinicId(tenantService.currentClinicId(), pageable)
                 .map(missedCallMapper::toResponse));
     }
@@ -80,6 +88,15 @@ public class MissedCallService {
         missedCall.setRecovered(true);
         missedCall.setStatus(MissedCallStatus.RECOVERED);
         addEvent(missedCall, "RECOVERED", "{\"source\":\"manual\"}");
+        conversationService.recordWhatsappInbound(
+                missedCall.getClinic(),
+                missedCall.getPatientName(),
+                missedCall.getPatientMobile(),
+                null,
+                "Appointment booked.",
+                com.ringivo.entity.ConversationType.MISSED_CALL,
+                "missed_call_recovery"
+        );
         return missedCallMapper.toResponse(missedCall);
     }
 
@@ -96,6 +113,15 @@ public class MissedCallService {
         missedCall.setRecovered(false);
         MissedCall saved = missedCallRepository.save(missedCall);
         addEvent(saved, "SIMULATED_CALLBACK_REQUEST", "{\"source\":\"booking_simulator\"}");
+        conversationService.recordWhatsappInbound(
+                clinic,
+                patientName,
+                patientMobile,
+                "Need appointment tomorrow.",
+                "Our receptionist will call you back shortly.",
+                com.ringivo.entity.ConversationType.BOOKING_SIMULATOR,
+                "booking_simulator_callback"
+        );
         return missedCallMapper.toResponse(saved);
     }
 

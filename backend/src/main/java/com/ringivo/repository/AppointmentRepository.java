@@ -19,6 +19,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
 
     Page<Appointment> findByClinicId(UUID clinicId, Pageable pageable);
 
+    List<Appointment> findTop50ByPatientIdAndClinicIdOrderByStartAtDesc(UUID patientId, UUID clinicId);
+
     List<Appointment> findAllByClinicIdAndStartAtBetweenOrderByStartAtAsc(UUID clinicId, OffsetDateTime from, OffsetDateTime to);
 
     long countByClinicIdAndStartAtBetween(UUID clinicId, OffsetDateTime from, OffsetDateTime to);

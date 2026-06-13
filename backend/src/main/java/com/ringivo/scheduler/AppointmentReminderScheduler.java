@@ -42,6 +42,7 @@ public class AppointmentReminderScheduler {
             );
             for (Appointment appointment : appointments) {
                 whatsappProvider.sendTemplate(
+                        clinic,
                         appointment.getPatient().getMobile(),
                         messageProperties.reminderTemplate(),
                         Map.of(

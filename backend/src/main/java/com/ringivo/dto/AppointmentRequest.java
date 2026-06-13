@@ -18,6 +18,7 @@ public record AppointmentRequest(
         @NotNull @FutureOrPresent OffsetDateTime startAt,
         @Min(5) @Max(240) Integer durationMinutes,
         @Size(max = 300) String reason,
-        @Size(max = 2000) String notes
+        @Size(max = 2000) String notes,
+        @Size(max = 80) String source
 ) {
 }

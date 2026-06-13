@@ -16,7 +16,13 @@ public interface MissedCallRepository extends JpaRepository<MissedCall, UUID> {
 
     Page<MissedCall> findByClinicId(UUID clinicId, Pageable pageable);
 
+    Page<MissedCall> findByClinicIdAndPatientMobile(UUID clinicId, String patientMobile, Pageable pageable);
+
+    List<MissedCall> findTop50ByClinicIdAndPatientMobileOrderByReceivedAtDesc(UUID clinicId, String patientMobile);
+
     Optional<MissedCall> findTopByPatientMobileOrderByReceivedAtDesc(String patientMobile);
+
+    Optional<MissedCall> findTopByClinicIdAndPatientMobileOrderByReceivedAtDesc(UUID clinicId, String patientMobile);
 
     long countByClinicIdAndReceivedAtBetween(UUID clinicId, OffsetDateTime from, OffsetDateTime to);
 

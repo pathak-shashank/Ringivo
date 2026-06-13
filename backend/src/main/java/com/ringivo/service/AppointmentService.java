@@ -44,6 +44,7 @@ public class AppointmentService {
     private final DoctorAwayTimeRepository doctorAwayTimeRepository;
     private final AppointmentMapper appointmentMapper;
     private final GoogleCalendarClient googleCalendarClient;
+    private final ConversationService conversationService;
 
     @Transactional
     public AppointmentResponse create(AppointmentRequest request) {
@@ -73,6 +74,11 @@ public class AppointmentService {
         appointment.setReviewRequested(false);
         Appointment saved = appointmentRepository.save(appointment);
         saved.setGoogleEventId(googleCalendarClient.createEvent(saved));
+        if ("booking_simulator".equalsIgnoreCase(request.source())) {
+            conversationService.recordSimulatorBooking(saved);
+        } else {
+            conversationService.recordAppointmentCreated(saved);
+        }
         return appointmentMapper.toResponse(saved);
     }
 
@@ -90,7 +96,9 @@ public class AppointmentService {
             }
             if (StringUtils.hasText(patient)) {
                 String like = "%" + patient.toLowerCase() + "%";
+                UUID patientId = parseUuid(patient);
                 predicates.add(cb.or(
+                        patientId == null ? cb.disjunction() : cb.equal(root.get("patient").get("id"), patientId),
                         cb.like(cb.lower(root.get("patient").get("name")), like),
                         cb.like(cb.lower(root.get("patient").get("mobile")), like)
                 ));
@@ -111,6 +119,8 @@ public class AppointmentService {
     @Transactional
     public AppointmentResponse update(UUID id, AppointmentUpdateRequest request) {
         Appointment appointment = getEntity(id);
+        OffsetDateTime previousStartAt = appointment.getStartAt();
+        AppointmentStatus previousStatus = appointment.getStatus();
         ClinicSettings settings = settings(appointment.getClinic().getId());
         OffsetDateTime startAt = request.startAt() == null ? appointment.getStartAt() : request.startAt();
         int duration = request.durationMinutes() == null
@@ -137,6 +147,11 @@ public class AppointmentService {
         } else {
             googleCalendarClient.updateEvent(appointment);
         }
+        if (!previousStartAt.equals(appointment.getStartAt())) {
+            conversationService.recordAppointmentRescheduled(appointment);
+        } else if (previousStatus != appointment.getStatus()) {
+            conversationService.recordAppointmentStatusChanged(appointment, previousStatus);
+        }
         return appointmentMapper.toResponse(appointment);
     }
 
@@ -152,9 +167,11 @@ public class AppointmentService {
     @Transactional
     public AppointmentResponse cancel(UUID id) {
         Appointment appointment = getEntity(id);
+        AppointmentStatus previousStatus = appointment.getStatus();
         appointment.setStatus(AppointmentStatus.CANCELLED);
         googleCalendarClient.deleteEvent(appointment.getGoogleEventId());
         appointment.setGoogleEventId(null);
+        conversationService.recordAppointmentStatusChanged(appointment, previousStatus);
         return appointmentMapper.toResponse(appointment);
     }
 
@@ -220,6 +237,14 @@ public class AppointmentService {
     private ClinicSettings settings(UUID clinicId) {
         return clinicSettingsRepository.findByClinicId(clinicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clinic settings not found"));
+    }
+
+    private UUID parseUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private void validateSlot(Clinic clinic, ClinicSettings settings, OffsetDateTime startAt, OffsetDateTime endAt, UUID appointmentId) {

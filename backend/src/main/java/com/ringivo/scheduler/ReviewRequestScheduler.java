@@ -32,6 +32,7 @@ public class ReviewRequestScheduler {
                     .map(settings -> settings.getGoogleReviewLink())
                     .orElse(googleCalendarProperties.reviewLink());
             whatsappProvider.sendText(
+                    appointment.getClinic(),
                     appointment.getPatient().getMobile(),
                     messageProperties.reviewRequestText() + " " + reviewLink
             );

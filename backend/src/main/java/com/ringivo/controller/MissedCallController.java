@@ -25,8 +25,10 @@ public class MissedCallController {
     private final MissedCallService missedCallService;
 
     @GetMapping
-    public PageResponse<MissedCallResponse> list(@PageableDefault(sort = "receivedAt") Pageable pageable) {
-        return missedCallService.list(pageable);
+    public PageResponse<MissedCallResponse> list(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String patientMobile,
+            @PageableDefault(sort = "receivedAt") Pageable pageable) {
+        return missedCallService.list(patientMobile, pageable);
     }
 
     @GetMapping("/{id}/events")

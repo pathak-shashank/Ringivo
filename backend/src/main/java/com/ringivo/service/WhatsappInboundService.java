@@ -6,11 +6,11 @@ import com.ringivo.dto.MessageResponse;
 import com.ringivo.dto.WhatsappWebhookPayload;
 import com.ringivo.entity.Clinic;
 import com.ringivo.entity.ClinicSettings;
+import com.ringivo.entity.ConversationType;
 import com.ringivo.entity.MissedCall;
 import com.ringivo.entity.MissedCallEvent;
 import com.ringivo.entity.MissedCallStatus;
 import com.ringivo.integration.WhatsappProvider;
-import com.ringivo.repository.ClinicRepository;
 import com.ringivo.repository.ClinicSettingsRepository;
 import com.ringivo.repository.MissedCallEventRepository;
 import com.ringivo.repository.MissedCallRepository;
@@ -35,10 +35,11 @@ public class WhatsappInboundService {
 
     private final MissedCallRepository missedCallRepository;
     private final MissedCallEventRepository missedCallEventRepository;
-    private final ClinicRepository clinicRepository;
     private final ClinicSettingsRepository clinicSettingsRepository;
     private final WhatsappProvider whatsappProvider;
     private final MessageProperties messageProperties;
+    private final ConversationService conversationService;
+    private final ClinicWhatsappSettingsService clinicWhatsappSettingsService;
 
     @Transactional
     public MessageResponse handleIncoming(WhatsappWebhookPayload payload) {
@@ -56,7 +57,7 @@ public class WhatsappInboundService {
 
         Optional<MissedCall> existingMissedCall = findLatestMissedCall(message.from());
         Clinic clinic = existingMissedCall.map(MissedCall::getClinic)
-                .or(() -> findClinicByWhatsappNumber(message.businessPhoneNumber()))
+                .or(() -> findClinicByWhatsappIdentity(message.businessPhoneNumberId(), message.businessPhoneNumber()))
                 .orElse(null);
 
         String action = normalizeAction(message.buttonId(), message.buttonTitle(), message.text());
@@ -66,9 +67,19 @@ public class WhatsappInboundService {
         if ("unrecognized".equals(action)) {
             if (clinic != null) {
                 whatsappProvider.sendInteractiveButtons(
+                        clinic,
                         message.from(),
                         messageProperties.missedCallText(),
                         messageProperties.missedCallButtons()
+                );
+                conversationService.recordWhatsappInbound(
+                        clinic,
+                        null,
+                        message.from(),
+                        message.displayText(),
+                        messageProperties.missedCallText(),
+                        conversationType(existingMissedCall.isPresent()),
+                        existingMissedCall.isPresent() ? "missed_call_recovery" : "whatsapp_direct"
                 );
             }
             if (missedCall != null) {
@@ -89,7 +100,18 @@ public class WhatsappInboundService {
         }
         String responseText = responseText(action, clinic);
         if (StringUtils.hasText(responseText)) {
-            whatsappProvider.sendText(message.from(), responseText);
+            whatsappProvider.sendText(clinic, message.from(), responseText);
+        }
+        if (clinic != null) {
+            conversationService.recordWhatsappInbound(
+                    clinic,
+                    missedCall == null ? null : missedCall.getPatientName(),
+                    message.from(),
+                    message.displayText(),
+                    responseText,
+                    conversationType(existingMissedCall.isPresent()),
+                    existingMissedCall.isPresent() ? "missed_call_recovery" : "whatsapp_booking"
+            );
         }
 
         log.info("Processed incoming WhatsApp message from {} with action {}", message.from(), action);
@@ -121,6 +143,7 @@ public class WhatsappInboundService {
                 String from = message.from();
                 String messageId = message.id();
                 String businessPhoneNumber = value.metadata() != null ? value.metadata().display_phone_number() : null;
+                String businessPhoneNumberId = value.metadata() != null ? value.metadata().phone_number_id() : null;
                 
                 String buttonId = null;
                 String buttonTitle = null;
@@ -139,7 +162,7 @@ public class WhatsappInboundService {
 
                 String body = message.text() != null ? message.text().body() : null;
 
-                return Optional.of(new IncomingWhatsappMessage(from, businessPhoneNumber, messageId, buttonId, buttonTitle, body));
+                return Optional.of(new IncomingWhatsappMessage(from, businessPhoneNumber, businessPhoneNumberId, messageId, buttonId, buttonTitle, body));
             }
         }
 
@@ -156,12 +179,16 @@ public class WhatsappInboundService {
         return Optional.empty();
     }
 
-    private Optional<Clinic> findClinicByWhatsappNumber(String number) {
+    private Optional<Clinic> findClinicByWhatsappIdentity(String phoneNumberId, String number) {
+        Optional<Clinic> byPhoneNumberId = clinicWhatsappSettingsService.findClinicByPhoneNumberId(phoneNumberId);
+        if (byPhoneNumberId.isPresent()) {
+            return byPhoneNumberId;
+        }
         if (!StringUtils.hasText(number)) {
             return Optional.empty();
         }
         for (String candidate : phoneCandidates(number)) {
-            Optional<Clinic> clinic = clinicRepository.findByWhatsappNumber(candidate);
+            Optional<Clinic> clinic = clinicWhatsappSettingsService.findClinicByWhatsappNumber(candidate);
             if (clinic.isPresent()) {
                 return clinic;
             }
@@ -215,6 +242,10 @@ public class WhatsappInboundService {
             case CLINIC_TIMINGS -> clinicTimingsText(clinic);
             default -> "Thanks for your message. Please choose Book Appointment, Talk To Receptionist, or Clinic Timings so we can help you faster.";
         };
+    }
+
+    private ConversationType conversationType(boolean fromMissedCall) {
+        return fromMissedCall ? ConversationType.MISSED_CALL : ConversationType.WHATSAPP;
     }
 
     private String clinicTimingsText(Clinic clinic) {
@@ -279,10 +310,23 @@ public class WhatsappInboundService {
     private record IncomingWhatsappMessage(
             String from,
             String businessPhoneNumber,
+            String businessPhoneNumberId,
             String messageId,
             String buttonId,
             String buttonTitle,
             String text
     ) {
+        String displayText() {
+            return firstNonBlankValue(buttonTitle, text, buttonId);
+        }
+
+        private static String firstNonBlankValue(String... values) {
+            for (String value : values) {
+                if (StringUtils.hasText(value)) {
+                    return value;
+                }
+            }
+            return "";
+        }
     }
 }

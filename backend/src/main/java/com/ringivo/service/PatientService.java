@@ -86,6 +86,11 @@ public class PatientService {
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
     }
 
+    Patient getEntityForClinic(UUID id, UUID clinicId) {
+        return patientRepository.findByIdAndClinicId(id, clinicId)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
+    }
+
     Patient findOrCreateForAppointment(Clinic clinic, UUID patientId, String name, String mobile, String email, String notes) {
         if (patientId != null) {
             return patientRepository.findByIdAndClinicId(patientId, clinic.getId())
@@ -102,6 +107,20 @@ public class PatientService {
                     patient.setMobile(mobile);
                     patient.setEmail(email);
                     patient.setNotes(notes);
+                    return patientRepository.save(patient);
+                });
+    }
+
+    Patient findOrCreateForCommunication(Clinic clinic, String name, String mobile) {
+        if (!StringUtils.hasText(mobile)) {
+            throw new BadRequestException("Patient mobile is required");
+        }
+        return patientRepository.findByClinicIdAndMobile(clinic.getId(), mobile)
+                .orElseGet(() -> {
+                    Patient patient = new Patient();
+                    patient.setClinic(clinic);
+                    patient.setName(StringUtils.hasText(name) ? name : mobile);
+                    patient.setMobile(mobile);
                     return patientRepository.save(patient);
                 });
     }

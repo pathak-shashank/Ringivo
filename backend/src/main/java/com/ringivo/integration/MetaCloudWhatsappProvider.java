@@ -1,8 +1,12 @@
 package com.ringivo.integration;
 
 import com.ringivo.config.WhatsappProperties;
+import com.ringivo.entity.Clinic;
+import com.ringivo.service.ClinicWhatsappSettingsService;
+import com.ringivo.service.SecretCryptoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
@@ -16,13 +20,16 @@ public class MetaCloudWhatsappProvider implements WhatsappProvider {
 
     private final WhatsappProperties properties;
     private final RestClient.Builder restClientBuilder;
+    private final ClinicWhatsappSettingsService clinicWhatsappSettingsService;
+    private final SecretCryptoService secretCryptoService;
 
     @Override
     public ProviderMessageResponse sendTemplate(String to, String templateName, Map<String, String> parameters) {
-        if (!properties.enabled()) {
-            return simulated("template-" + templateName);
-        }
+        return sendTemplate(null, to, templateName, parameters);
+    }
 
+    @Override
+    public ProviderMessageResponse sendTemplate(Clinic clinic, String to, String templateName, Map<String, String> parameters) {
         Map<String, Object> request = Map.of(
                 "messaging_product", "whatsapp",
                 "to", to,
@@ -35,37 +42,37 @@ public class MetaCloudWhatsappProvider implements WhatsappProvider {
                                 .toList()))
                 )
         );
-        send(request);
-        return accepted();
+        return send(clinic, request, "template-" + templateName);
     }
 
     @Override
     public ProviderMessageResponse sendText(String to, String text) {
-        if (!properties.enabled()) {
-            return simulated("text");
-        }
+        return sendText(null, to, text);
+    }
 
-        send(Map.of(
+    @Override
+    public ProviderMessageResponse sendText(Clinic clinic, String to, String text) {
+        return send(clinic, Map.of(
                 "messaging_product", "whatsapp",
                 "to", to,
                 "type", "text",
                 "text", Map.of("body", text)
-        ));
-        return accepted();
+        ), "text");
     }
 
     @Override
     public ProviderMessageResponse sendInteractiveButtons(String to, String text, List<String> buttons) {
-        if (!properties.enabled()) {
-            return simulated("interactive");
-        }
+        return sendInteractiveButtons(null, to, text, buttons);
+    }
 
+    @Override
+    public ProviderMessageResponse sendInteractiveButtons(Clinic clinic, String to, String text, List<String> buttons) {
         List<Map<String, Object>> buttonPayload = buttons.stream()
                 .map(button -> Map.<String, Object>of(
                         "type", "reply",
                         "reply", Map.of("id", button.toLowerCase().replace(" ", "_"), "title", button)))
                 .toList();
-        send(Map.of(
+        return send(clinic, Map.of(
                 "messaging_product", "whatsapp",
                 "to", to,
                 "type", "interactive",
@@ -74,18 +81,38 @@ public class MetaCloudWhatsappProvider implements WhatsappProvider {
                         "body", Map.of("text", text),
                         "action", Map.of("buttons", buttonPayload)
                 )
-        ));
-        return accepted();
+        ), "interactive");
     }
 
-    private void send(Map<String, Object> request) {
+    private ProviderMessageResponse send(Clinic clinic, Map<String, Object> request, String simulationType) {
+        Credentials credentials = credentials(clinic);
+        if (!credentials.enabled()) {
+            return simulated(simulationType);
+        }
         restClientBuilder.baseUrl(properties.baseUrl()).build()
                 .post()
-                .uri("/{phoneNumberId}/messages", properties.phoneNumberId())
-                .header("Authorization", "Bearer " + properties.accessToken())
+                .uri("/{phoneNumberId}/messages", credentials.phoneNumberId())
+                .header("Authorization", "Bearer " + credentials.accessToken())
                 .body(request)
                 .retrieve()
                 .toBodilessEntity();
+        return accepted();
+    }
+
+    private Credentials credentials(Clinic clinic) {
+        if (clinic != null) {
+            return clinicWhatsappSettingsService.findEnabledByClinic(clinic)
+                    .map(settings -> new Credentials(true, settings.getPhoneNumberId(), secretCryptoService.decrypt(settings.getAccessToken())))
+                    .orElseGet(this::globalCredentials);
+        }
+        return globalCredentials();
+    }
+
+    private Credentials globalCredentials() {
+        boolean enabled = properties.enabled()
+                && StringUtils.hasText(properties.phoneNumberId())
+                && StringUtils.hasText(properties.accessToken());
+        return new Credentials(enabled, properties.phoneNumberId(), properties.accessToken());
     }
 
     private ProviderMessageResponse accepted() {
@@ -94,5 +121,8 @@ public class MetaCloudWhatsappProvider implements WhatsappProvider {
 
     private ProviderMessageResponse simulated(String type) {
         return new ProviderMessageResponse(PROVIDER, "local-" + type + "-" + UUID.randomUUID(), "SIMULATED");
+    }
+
+    private record Credentials(boolean enabled, String phoneNumberId, String accessToken) {
     }
 }

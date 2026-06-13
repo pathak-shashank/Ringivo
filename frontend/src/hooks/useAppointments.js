@@ -29,6 +29,7 @@ export function useAppointmentMutations() {
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['appointments'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['conversations'] });
   };
   return {
     create: useMutation({ mutationFn: appointmentsApi.create, onSuccess: invalidate }),

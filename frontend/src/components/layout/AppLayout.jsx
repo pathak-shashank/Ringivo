@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   AppBar,
   Avatar,
+  Badge,
   Box,
   Divider,
   Drawer,
@@ -22,6 +23,7 @@ import {
   Business,
   CalendarMonth,
   CallMissed,
+  Chat,
   Dashboard,
   HelpOutline,
   Logout,
@@ -37,6 +39,7 @@ import {
 } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useConversationSummary } from '../../hooks/useConversations.js';
 
 const drawerWidth = 260;
 
@@ -44,6 +47,7 @@ const clinicNavItems = [
   { label: 'Dashboard', path: '/dashboard', icon: <Dashboard /> },
   { label: 'Appointments', path: '/appointments', icon: <CalendarMonth /> },
   { label: 'Patients', path: '/patients', icon: <People /> },
+  { label: 'Conversations', path: '/conversations', icon: <Chat /> },
   { label: 'Missed Calls', path: '/missed-calls', icon: <CallMissed /> },
   { label: 'Pending Callbacks', path: '/pending-callbacks', icon: <SupportAgent /> },
   { label: 'IVR Logs', path: '/ivr-logs', icon: <PhoneInTalk /> },
@@ -66,6 +70,7 @@ export default function AppLayout() {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const { user, logout } = useAuth();
+  const { data: convSummary } = useConversationSummary();
   const navigate = useNavigate();
 
   const isImpersonating = localStorage.getItem('ringivo.adminToken') !== null;
@@ -111,7 +116,13 @@ export default function AppLayout() {
               }
             }}
           >
-            <ListItemIcon sx={{ minWidth: 40 }}>{item.icon}</ListItemIcon>
+            <ListItemIcon sx={{ minWidth: 40 }}>
+              {item.path === '/conversations' && (convSummary?.unreadCount > 0 || convSummary?.aiEscalatedCount > 0) ? (
+                <Badge badgeContent={convSummary?.unreadCount} color="error" overlap="circular" variant={convSummary?.unreadCount > 0 ? 'standard' : 'dot'}>
+                  {item.icon}
+                </Badge>
+              ) : item.icon}
+            </ListItemIcon>
             <ListItemText primary={item.label} />
           </ListItemButton>
         ))}

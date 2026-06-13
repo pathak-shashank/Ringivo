@@ -8,7 +8,9 @@ import Dashboard from './pages/Dashboard.jsx';
 import Appointments from './pages/Appointments.jsx';
 import AppointmentDetails from './pages/AppointmentDetails.jsx';
 import Patients from './pages/Patients.jsx';
+import PatientDetails from './pages/PatientDetails.jsx';
 import MissedCalls from './pages/MissedCalls.jsx';
+import Conversations from './pages/Conversations.jsx';
 import IvrLogs from './pages/IvrLogs.jsx';
 import Settings from './pages/Settings.jsx';
 import Profile from './pages/Profile.jsx';
@@ -52,6 +54,8 @@ export default function App() {
           <Route path="appointments" element={<Appointments />} />
           <Route path="appointments/:id" element={<AppointmentDetails />} />
           <Route path="patients" element={<Patients />} />
+          <Route path="patients/:id" element={<PatientDetails />} />
+          <Route path="conversations" element={<Conversations />} />
           <Route path="missed-calls" element={<MissedCalls defaultFilter="ALL_EXCEPT_CALLBACKS" hideFilters={true} />} />
           <Route path="pending-callbacks" element={<MissedCalls defaultFilter="CALLBACK_REQUESTED" title="Pending Callbacks" hideFilters={true} />} />
           <Route path="ivr-logs" element={<IvrLogs />} />
